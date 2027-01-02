@@ -2,7 +2,7 @@
 
 [Build and evidence](README.md) · [Acceptance checks](../product-requirements.md#acceptance-checks) · [Performance](../anatomy/benchmark.md)
 
-**Status** — Internal review only. No participants have been contacted. No observations, specialist sign-off or approval for external testing are on file. Start with the focused Órbita pilot. The two-room beta follows separately. The existing rock weight comparison is distinct from the planned Moon phases lesson.
+**Status** — Internal review only. No participants have been contacted. No observations, specialist sign-off or approval for external testing are on file. Start with the focused Órbita pilot. The two-room beta follows separately. The existing rock weight comparison is distinct from the [Moon phases lesson in Missions](orbita/README.md).
 
 ## Órbita pilot
 

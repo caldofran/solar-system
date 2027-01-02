@@ -80,6 +80,7 @@ struct PassportView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private enum Route { case experiment }
+    @State private var selectedLesson: LessonID?
 
     private var accent: Color {
         colorScheme == .dark
@@ -94,7 +95,8 @@ struct PassportView: View {
         let quests = PassportEntry.quests(for: profile, english: english)
         let elbowDiscovered = players.hasCompleted(AnatomyChallenge.activityID)
         let gravityDiscovered = players.hasCompleted(GravityExperimentContent.activityID)
-        let count = objects.count + (elbowDiscovered ? 1 : 0) + (gravityDiscovered ? 1 : 0)
+        let saved = LessonID.allCases.filter { players.lesson($0).saved != nil }
+        let count = objects.count + (elbowDiscovered ? 1 : 0) + (gravityDiscovered ? 1 : 0) + saved.count
         NavigationStack {
             List {
                 Section {
@@ -110,6 +112,17 @@ struct PassportView: View {
                         }
                     }
                     .padding(.vertical, 8)
+                }
+                if !saved.isEmpty {
+                    Section(english ? "My findings" : "Mis hallazgos") {
+                        ForEach(saved) { lesson in
+                            Button { selectedLesson = lesson } label: {
+                                Label(lesson.words(english).title, systemImage: "bookmark.fill")
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityIdentifier("passport.\(lesson.id)")
+                        }
+                    }
                 }
                 if !objects.isEmpty {
                     Section("Órbita") {
@@ -149,6 +162,9 @@ struct PassportView: View {
             }
         }
         .tint(accent)
+        .fullScreenCover(item: $selectedLesson) { lesson in
+            LessonVisit(lesson: lesson, passport: true)
+        }
     }
 
     @ViewBuilder private func row(_ entry: PassportEntry) -> some View {

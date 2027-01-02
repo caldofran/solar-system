@@ -17,7 +17,7 @@ Both versions share questions, maps and events. Core exploration works without a
 
 ## What comes next
 
-**[First native iPad pilot](docs/product/roadmap.md#order-of-work)** · Start with [day and night (#32)](https://github.com/caldofran/Whymu/issues/32), then build Moon phases and Saturn seen edge-on. Test each lesson in Whymu as it becomes available. The [30-level proposal](docs/product/orbita/README.md) is a teaching plan. These three lessons are pending implementation.
+**[Try the native Órbita pilot](docs/product/review/orbita/README.md)** · Open **Órbita → Missions → Experiments**. Turn Earth to make night fall, compare two views of the Moon or hide Saturn’s rings by changing your viewpoint. Saved findings reopen from Passport. The [30-level proposal](docs/product/orbita/README.md) remains a teaching plan. The three working lessons await [physical iPad and family checks](https://github.com/caldofran/Whymu/issues/35).
 
 The [Laboratorio design guide](docs/design/README.md) defines the next iPad interface. Start with the [screen viewer](docs/design/boards.html), [design system](docs/design/index.html) and [interactive Saturn lesson](docs/design/saturn.html). Open the HTML files locally. The guide includes image previews for GitHub.
 

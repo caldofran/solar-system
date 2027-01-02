@@ -63,6 +63,10 @@ struct MissionHub: View {
         VStack(alignment: .leading, spacing: 22) {
             console
             VStack(alignment: .leading, spacing: 12) {
+                GameHeading(title: english ? "Experiments" : "Experimentos")
+                LessonHub(english: english)
+            }
+            VStack(alignment: .leading, spacing: 12) {
                 GameHeading(title: english ? "Quiz adventures" : "Aventuras de preguntas")
                 LazyVGrid(columns: GameTheme.columns(220), spacing: 12) {
                     ForEach(Adventure.allCases) { adventure in

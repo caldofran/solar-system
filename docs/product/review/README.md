@@ -4,6 +4,10 @@
 
 **Internal simulator review.** Start the **Whymu** scheme. **AnatomyLab2** opens the standalone atlas and **AnatomyLab** opens the isolated arm. The web client opens Órbita. Keep the existing app identifier when installing over an Órbita test copy.
 
+## Native Órbita pilot
+
+The [installation guide and simulator gallery](orbita/README.md) cover the three experiments in Missions. Keep the [physical checks and family observations](family.md#órbita-pilot) separate from the automated results below.
+
 ## Five things to try
 
 1. Tap **Pliegue**. Turn the bird into a sheet and fold it again. Hide the guide and enter a room by tapping its diorama. Use **Museo / Museum** to return.

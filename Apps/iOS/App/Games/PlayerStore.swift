@@ -79,6 +79,14 @@ struct ExplorerProfile: Codable, Equatable, Identifiable, Sendable {
     var medals: Set<String> = []
     var quizzes: [String: QuizRun] = [:]
     var museum: MuseumProgress?
+    // Attempts and private comparisons stay in this device's SwiftData payload.
+    var lessons: [String: LessonProgress]?
+
+    var cloudProfile: Self {
+        var copy = self
+        copy.lessons = nil
+        return copy
+    }
 
     var level: Int { 1 + (discoveries.count + stars.count) / 5 }
     var levelSteps: Int { (discoveries.count + stars.count) % 5 }
@@ -146,6 +154,7 @@ private actor ExplorerPersistence {
 
     func save(_ profile: ExplorerProfile) throws {
         let payload = try JSONEncoder().encode(profile)
+        let isNew = rows[profile.id] == nil
         if let row = rows[profile.id] {
             row.payload = payload
         } else {
@@ -153,7 +162,14 @@ private actor ExplorerPersistence {
             modelContext.insert(row)
             rows[profile.id] = row
         }
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            // A later save for a different explorer must not commit this failed edit.
+            modelContext.rollback()
+            if isNew { rows.removeValue(forKey: profile.id) }
+            throw error
+        }
     }
 }
 
@@ -202,7 +218,7 @@ final class PlayerStore {
     @ObservationIgnored private let storeURL: URL?
     @ObservationIgnored private var persistence: ExplorerPersistence?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var saveTask: Task<Bool, Never>?
     @ObservationIgnored private var pendingWrites = 0
     @ObservationIgnored private var backgroundSave = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private var pendingDiscoveries: Set<String> = []
@@ -218,10 +234,12 @@ final class PlayerStore {
     private(set) var isLoading = true
     private(set) var syncEnabled = false
     private(set) var localSaveFailed = false
+    private var unreadableSelection: UUID?
     private(set) var cloudStatus = CloudStatus.off
 
     var activeProfile: ExplorerProfile? {
-        profiles.first { $0.id == activeID } ?? profiles.first
+        if let activeID, activeID == unreadableSelection { return nil }
+        return profiles.first { $0.id == activeID } ?? profiles.first
     }
 
     var activeName: String {
@@ -338,6 +356,59 @@ final class PlayerStore {
         activeProfile?.museum?.activities?.contains(id) == true
     }
 
+    func ensureLessonOwner() -> UUID? {
+        guard !isLoading, persistence != nil else { return nil }
+        // Never redirect an unreadable active explorer to another family member.
+        if let activeID, activeID == unreadableSelection { return nil }
+        if let profile = activeProfile {
+            if activeID != profile.id { select(profile.id) }
+            return profile.id
+        }
+        guard !localSaveFailed else { return nil }
+        let profile = ExplorerProfile()
+        save(profile)
+        select(profile.id)
+        return profile.id
+    }
+
+    func lesson(_ lesson: LessonID) -> LessonProgress {
+        activeProfile?.lessons?[lesson.rawValue] ?? LessonProgress()
+    }
+
+    @discardableResult
+    func writeLesson(
+        _ lesson: LessonID, owner: UUID, attempt: LessonAttempt,
+        resolve: Bool = false, save: Bool = false, remove: Bool = false
+    ) async -> Bool {
+        guard !isLoading else { return false }
+        let task = enqueueSave { persistence in
+            guard var profile = self.profiles.first(where: { $0.id == owner }) else { return false }
+            var progress = profile.lessons?[lesson.rawValue] ?? LessonProgress()
+            guard progress.record(lesson, attempt: attempt, resolve: resolve, save: save, remove: remove)
+            else { return false }
+
+            func apply(to profile: inout ExplorerProfile) {
+                if profile.lessons == nil { profile.lessons = [:] }
+                profile.lessons?[lesson.rawValue] = progress
+                if resolve {
+                    var museum = profile.museum ?? MuseumProgress()
+                    museum.activities = (museum.activities ?? []).union([lesson.rawValue])
+                    profile.museum = museum
+                }
+            }
+
+            apply(to: &profile)
+            try await persistence.save(profile)
+            // Only publish after the transaction succeeds. Preserve edits and profile
+            // switches made while the persistence actor was writing.
+            guard let index = self.profiles.firstIndex(where: { $0.id == owner }) else { return false }
+            apply(to: &self.profiles[index])
+            if resolve { self.publish(self.profiles[index]) }
+            return true
+        }
+        return await task?.value ?? false
+    }
+
     var armAngle: Double {
         min(100, max(0, activeProfile?.museum?.armAngle?.value ?? 0))
     }
@@ -400,6 +471,7 @@ final class PlayerStore {
 
     private func updateActive(_ changes: (inout ExplorerProfile) -> Void) {
         guard !isLoading else { return }
+        if let activeID, activeID == unreadableSelection { return }
         let original = activeProfile ?? ExplorerProfile()
         var edited = original
         changes(&edited)
@@ -425,6 +497,10 @@ final class PlayerStore {
             persistence = store
             profiles = loaded.profiles
             localSaveFailed = loaded.hasUnreadableRows
+            if loaded.hasUnreadableRows, let activeID, !profiles.contains(where: { $0.id == activeID }) {
+                // Require an explicit selection instead of showing a sibling’s work.
+                unreadableSelection = activeID
+            }
             sortProfiles()
         } catch {
             localSaveFailed = true
@@ -448,30 +524,49 @@ final class PlayerStore {
             profiles.append(profile)
             sortProfiles()
         }
-        if let persistence {
-            // Chain submissions so a newer snapshot cannot reach the context first.
-            let previousSave = saveTask
-            pendingWrites += 1
-            saveTask = Task { [weak self] in
-                await previousSave?.value
-                do {
-                    try await persistence.save(profile)
-                    self?.localSaveFailed = false
-                } catch {
-                    self?.localSaveFailed = true
-                }
-                guard let self else { return }
-                pendingWrites -= 1
-                if pendingWrites == 0 { finishBackgroundSave() }
-            }
+        enqueueSave { persistence in
+            // A queued lesson may have committed between submission and execution.
+            guard let latest = self.profiles.first(where: { $0.id == profile.id }) else { return false }
+            try await persistence.save(latest)
+            return true
         }
-        if publish, cloudStatus == .active, let cloud, isCloudAccountAuthorized() {
+        if publish { self.publish(profile) }
+    }
+
+    private func publish(_ profile: ExplorerProfile) {
+        if cloudStatus == .active, let cloud, isCloudAccountAuthorized() {
             syncProfile(profile, to: cloud)
         }
     }
 
+    @discardableResult
+    private func enqueueSave(
+        _ operation: @escaping @MainActor (ExplorerPersistence) async throws -> Bool
+    ) -> Task<Bool, Never>? {
+        guard let persistence else { return nil }
+        let previousSave = saveTask
+        pendingWrites += 1
+        let task = Task {
+            _ = await previousSave?.value
+            defer {
+                pendingWrites -= 1
+                if pendingWrites == 0 { finishBackgroundSave() }
+            }
+            do {
+                let committed = try await operation(persistence)
+                if committed { localSaveFailed = false }
+                return committed
+            } catch {
+                localSaveFailed = true
+                return false
+            }
+        }
+        saveTask = task
+        return task
+    }
+
     func waitForPendingSaves() async {
-        await saveTask?.value
+        _ = await saveTask?.value
     }
 
     func protectPendingSaves() {
@@ -597,9 +692,9 @@ final class PlayerStore {
                   let remote = try? JSONDecoder().decode(ExplorerProfile.self, from: data),
                   key == Self.profilePrefix + remote.id.uuidString else { continue }
             let local = profiles.first { $0.id == remote.id }
-            let merged = local?.merged(with: remote) ?? remote
+            let merged = local?.merged(with: remote) ?? remote.cloudProfile
             if merged != local { save(merged, publish: false) }
-            if merged != remote, let payload = try? JSONEncoder().encode(merged) {
+            if merged.cloudProfile != remote, let payload = try? JSONEncoder().encode(merged.cloudProfile) {
                 cloud.set(payload, forKey: key)
             }
         }
@@ -611,7 +706,7 @@ final class PlayerStore {
         let remote = decoded?.id == profile.id ? decoded : nil
         let merged = remote.map { profile.merged(with: $0) } ?? profile
         if merged != profile { save(merged, publish: false) }
-        if merged != remote, let payload = try? JSONEncoder().encode(merged) {
+        if merged.cloudProfile != remote, let payload = try? JSONEncoder().encode(merged.cloudProfile) {
             cloud.set(payload, forKey: key)
         }
     }

@@ -2,7 +2,7 @@
 
 [Vision](vision.md) · [Learning principles](educational-principles.md) · [Family beta requirements](product-requirements.md) · [GitHub issues](https://github.com/caldofran/Whymu/issues?q=is%3Aissue%20label%3Awhymu)
 
-**Start with [#32 · Day and night](https://github.com/caldofran/Whymu/issues/32).** Build one complete lesson in the native Whymu app. Install it on a physical iPad as soon as it works. Keep the existing entrance, free map, profiles, adventures, widget and Anatomy available throughout the pilot.
+**[Test the three native lessons](review/orbita/README.md).** Begin with [#32 · Day and night](https://github.com/caldofran/Whymu/issues/32) on a physical iPad. Keep the existing entrance, free map, profiles, adventures, widget and Anatomy available throughout the pilot.
 
 ## Order of work
 

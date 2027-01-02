@@ -20,6 +20,12 @@ The profile keeps its UUID, creation and identity edit dates, nickname, avatar, 
 
 The optional `museum` payload holds per-room depth, elbow pose and completed activity IDs. Old profiles start at Discover in each room. Discover and Explore are available in both rooms. The arm also offers Investigate as a prediction and comparison challenge. The latest edit wins independently for each room and for the saved pose. The edit values break ties deterministically. Completed activities form a set, and can be replayed without adding Órbita stars or affecting the explorer’s level.
 
+## Órbita lesson data
+
+Each explorer can have a local `lessons` dictionary keyed by activity ID. Each entry holds the active attempt, the most recent resolution and an optional saved comparison. The UUID of the attempt ties the resolution to its evidence. Replaying keeps the saved comparison. Removing it keeps the resolution. A failed write offers a retry without confirming success.
+
+The [activity scripts](../../src/lessons.ts) supply versioned bilingual text. The store saves IDs and model positions. It leaves out localized titles and device coordinates. Only completed IDs join the existing museum activity set in optional sync. Drafts, predictions and evidence stay on the original device. Older clients can discard these local fields when they rewrite the payload. Keep a recoverable test copy before rolling back.
+
 ## Repeat the upgrade checks
 
 1. Use the [simulator verification commands](../native.md#verification) with `-only-testing:WhymuTests/UpgradeTests`. The two fictional v1 JSON payloads in [UpgradeTests.swift](../../Apps/iOS/Tests/UpgradeTests.swift) seed a disk-backed store. The tests reopen it, route a startup discovery to the active explorer, check medals and unfinished work, and read the updated payload through the v1 field layout.

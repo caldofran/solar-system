@@ -2,7 +2,7 @@
 
 [Vision](vision.md) · [Learning principles](educational-principles.md) · [Roadmap](roadmap.md)
 
-**First, test individual Órbita lessons in the native app.** The broader Whymu 0.5 family beta follows with both rooms and any retained lessons. The [roadmap](roadmap.md#order-of-work) tracks the order. The three lessons are planned.
+**First, test individual Órbita lessons in the native app.** The broader Whymu 0.5 family beta follows with both rooms and any retained lessons. The [roadmap](roadmap.md#order-of-work) tracks the order. All three lessons are available for [private device checks](review/orbita/README.md).
 
 ## Native Órbita pilot
 

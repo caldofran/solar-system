@@ -1,3 +1,4 @@
+import { lessons } from '../src/lessons.ts'
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { education } from '../src/education.ts'
 import { eventView } from '../src/eventView.ts'
@@ -25,7 +26,7 @@ for (const [lang, content] of Object.entries(catalog)) {
     }
   }
 }
-const output = JSON.stringify({ ...catalog, anatomy, experiment: gravityExperiment }, null, 2) + '\n'
+const output = JSON.stringify({ ...catalog, anatomy, experiment: gravityExperiment, lessons }, null, 2) + '\n'
 if (process.argv.includes('--check')) {
   if ((await readFile(file, 'utf8')) !== output) {
     throw new Error('Shared content changed. Run npm run native:catalog and commit the updated JSON.')
